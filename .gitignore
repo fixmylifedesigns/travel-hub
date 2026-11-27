@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+*.apk
+app/release.keystore
+app/src/main/assets/www/
+.netlify
+.DS_Store
+web/netlify/functions/seed-once.mjs

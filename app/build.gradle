@@ -1,0 +1,57 @@
+plugins {
+    id "com.android.application"
+}
+
+// CI passes -PversionCode=<run number>; each GitHub release is tagged v<versionCode>,
+// which is what the in-app updater compares against.
+def vCode = (project.findProperty("versionCode") ?: "1").toString().toInteger()
+def vName = (project.findProperty("versionName") ?: "1.0-dev").toString()
+
+android {
+    namespace "com.fixmylife.travelhub"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.fixmylife.travelhub"
+        minSdk 29
+        targetSdk 34
+        versionCode vCode
+        versionName vName
+        buildConfigField "String", "UPDATE_REPO", '"fixmylifedesigns/travel-hub"'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    // One fixed key so every release installs over the previous one and the
+    // in-app updater works. The keystore (app/release.keystore.b64) is encrypted;
+    // its password comes from the SIGNING_PASSWORD repository secret in CI.
+    def signingPassword = System.getenv("SIGNING_PASSWORD") ?: ""
+    signingConfigs {
+        release {
+            storeFile file("release.keystore")
+            storePassword signingPassword
+            keyAlias "travel"
+            keyPassword signingPassword
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    // Sideloaded app: don't let Play Store lint rules block builds.
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

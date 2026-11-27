@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A calendar page with a plane crossing it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,36 a4,4 0 0 1 4,-4 h32 a4,4 0 0 1 4,4 v36 a4,4 0 0 1 -4,4 h-32 a4,4 0 0 1 -4,-4 z" />
+    <path
+        android:fillColor="#121417"
+        android:pathData="M34,36 a4,4 0 0 1 4,-4 h32 a4,4 0 0 1 4,4 v6 h-40 z" />
+    <path
+        android:fillColor="#121417"
+        android:pathData="M42,28 h4 v8 h-4 z M62,28 h4 v8 h-4 z" />
+    <path
+        android:fillColor="#D4102A"
+        android:pathData="M52.5,70 l2,-2 v-6 l8,3.4 v-3.4 l-8,-5.4 v-8.1 a2,2 0 0 0 -4,0 v8.1 l-8,5.4 v3.4 l8,-3.4 v6 z" />
+</vector>

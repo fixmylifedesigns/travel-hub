@@ -1,0 +1,8 @@
+# The website + data API live in web/. Netlify reads this from the repo root.
+[build]
+  base = "web"
+  command = "npm run build"
+  publish = "out"
+
+[build.environment]
+  NODE_VERSION = "22"
