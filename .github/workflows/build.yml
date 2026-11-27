@@ -50,6 +50,12 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Compile (no signing needed)
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :app:compileReleaseJavaWithJavac --no-daemon 2>&1 | tee build.log
+
       - name: Signing key
         env:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
