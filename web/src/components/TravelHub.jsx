@@ -506,7 +506,7 @@ function AddEvent({ sel, tzA, tzB, trip, onAdd }) {
 // ---------- map ----------
 // Red pins: calendar items with a map place (booked). Blue pins: places to visit.
 // Pins without coordinates are looked up once online and saved back, so the
-// other phone gets them too. Tiles come from CARTO (OpenStreetMap data), no key.
+// other phone gets them too. Tiles come from OpenStreetMap, free with no key.
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let lastGeo = 0; // keep lookups ~1 a second (Nominatim's limit)
@@ -544,11 +544,11 @@ function MapView({ hub, trip, tzA, put, del }) {
     let dead = false;
     import("leaflet").then(({ default: L }) => {
       if (dead || !boxRef.current) return;
-      const dark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
       const map = L.map(boxRef.current, { zoomControl: true, attributionControl: true }).setView([40.72, -73.99], 12);
-      L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? "dark_all" : "rastertiles/voyager"}/{z}/{x}/{y}{r}.png`, {
-        maxZoom: 19, subdomains: "abcd",
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      // OpenStreetMap's own tiles: free, no key (dark mode is a CSS filter in globals.css).
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(map);
       mapRef.current = { L, map, layer: L.layerGroup().addTo(map), pins: {} };
       setMapReady(true);

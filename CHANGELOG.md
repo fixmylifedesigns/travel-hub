@@ -13,3 +13,4 @@
 - Add places from a Google Maps link or an address; coordinates are looked up through the API and shared between phones.
 - Added Brooklyn Charm (145 Orchard St, New York) as a place to visit.
 - Fix: edits made while a sync was uploading could be dropped from the offline queue.
+- Map tiles switched from CARTO (now needs an API key) to OpenStreetMap, free with no key.

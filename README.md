@@ -3,7 +3,7 @@
 A website + Android app for planning trips: calendar, travel notices, important links and documents.
 
 - **Calendar**: month view per trip. Days are in the trip's main time zone, and every item also shows a second zone. Tap a day to see flights, stays, tickets and plans. Items can carry a map (Google Maps embed + **Directions**, which opens the Maps app).
-- **Map**: one map of everything with a place. Red pins = calendar items that have a map place (booked); blue pins = places you want to visit. Add a place by pasting a Google Maps link (short `maps.app.goo.gl` links work) or an address. Filter All / Booked / Want to go, this trip or all trips. Pins without coordinates are looked up once online (OpenStreetMap Nominatim, via the API) and saved for both phones. Map tiles: CARTO/OpenStreetMap, no API key; they need internet.
+- **Map**: one map of everything with a place. Red pins = calendar items that have a map place (booked); blue pins = places you want to visit. Add a place by pasting a Google Maps link (short `maps.app.goo.gl` links work) or an address. Filter All / Booked / Want to go, this trip or all trips. Pins without coordinates are looked up once online (OpenStreetMap Nominatim, via the API) and saved for both phones. Map tiles: OpenStreetMap, free with no API key; they need internet.
 - **Notices**: travel notices per trip (urgent / important / info) plus **Important links**.
 - **Documents**: reference numbers with copy buttons and links to files in Google Drive (each trip has a Drive folder; **Upload to Drive** opens it). In the Android app a document can also be linked to a file stored on the phone, which opens offline.
 - **Trips**: add/edit trips (dates, two time zones, Drive folder), settings, language, update check.

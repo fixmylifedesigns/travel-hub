@@ -115,3 +115,4 @@ main { padding: 6px max(4vw, 14px) 24px; max-width: 1240px; margin: 0 auto; }
 .pin.mini { display: inline-block; width: 11px; height: 11px; border-width: 2px; margin-right: 6px; vertical-align: -1px; box-shadow: none; }
 .card.place.booked { border-left: 4px solid var(--red); } .card.place.want { border-left: 4px solid var(--sky); }
 .leaflet-container { font: inherit; }
+@media (prefers-color-scheme: dark) { .mapview .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); } }
