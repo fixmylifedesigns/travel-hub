@@ -7,3 +7,9 @@
 
 ## 1.x — build trigger
 - Rebuild to publish the first APK release.
+
+## 1.x — map tab
+- New **Map** tab in the bottom nav: calendar items with a place (red, booked) and places to visit (blue) on one map, with filters, directions and Google Maps links.
+- Add places from a Google Maps link or an address; coordinates are looked up through the API and shared between phones.
+- Added Brooklyn Charm (145 Orchard St, New York) as a place to visit.
+- Fix: edits made while a sync was uploading could be dropped from the offline queue.

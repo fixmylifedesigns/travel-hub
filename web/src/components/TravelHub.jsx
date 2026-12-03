@@ -8,10 +8,16 @@
 // in other apps (Drive), link files stored on the phone, copy, update checks.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import "leaflet/dist/leaflet.css";
 
 const API = (process.env.NEXT_PUBLIC_API_BASE || "") + "/api/hub";
-const COLLS = ["trips", "events", "notices", "docs", "links", "meta"];
-const EMPTY = { trips: [], events: [], notices: [], docs: [], links: [], meta: [] };
+const COLLS = ["trips", "events", "notices", "docs", "links", "places", "meta"];
+const EMPTY = { trips: [], events: [], notices: [], docs: [], links: [], places: [], meta: [] };
+// Places added from chat. Each is put into the shared data once (meta "seeded"
+// remembers it), so deleting one in the app keeps it deleted.
+const SEED_PLACES = [
+  { id: "seed-brooklyn-charm", trip: null, name: "Brooklyn Charm", address: "145 Orchard St, New York, NY 10002", lat: 40.7209, lng: -73.9887, url: "https://maps.app.goo.gl/iJYsShDGGBabcioi7" },
+];
 const ZONES = [
   ["America/New_York", "New York"],
   ["Asia/Tokyo", "Japan"],
@@ -53,6 +59,9 @@ const STR = {
     dow: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     showMap: "Map", hideMap: "Hide map", directions: "Directions", mapPlace: "Map: place or address", mapPlacePh: "Montrose Av station, Brooklyn",
     linksTitle: "Important links", addLink: "Add a link", linkUrl: "Web address", noLinks: "No links yet.", open: "Open",
+    tabMap: "Map", mapTitle: "Map", fAll: "All", fBooked: "Booked", fWant: "Want to go", showOnMap: "Show on map", gmaps: "Google Maps",
+    finding: (n) => `Finding ${n} place(s) on the map…`, notOnMap: "Not on the map yet", noPlaces: "Nothing on the map yet. Add a place below, or a calendar plan with a map place.",
+    addPlace: "Add a place to visit", placeLink: "Google Maps link or address", placeLinkPh: "https://maps.app.goo.gl/… or 145 Orchard St, New York", placeName: "Name (optional)", addPlaceBtn: "Add to map", adding: "Adding…", gmapsLink: "Google Maps link",
   },
   ja: {
     appName: "トラベルハブ", lang: "English", syncing: "同期中…", badPin: "パスフレーズが違います", offline: "オフライン", waiting: (n) => `・${n}件待機中`, synced: (t) => `${t} に同期`, notSynced: "未同期",
@@ -80,6 +89,9 @@ const STR = {
     dow: ["日", "月", "火", "水", "木", "金", "土"],
     showMap: "地図", hideMap: "地図を閉じる", directions: "経路", mapPlace: "地図：場所・住所", mapPlacePh: "Montrose Av駅（ブルックリン）",
     linksTitle: "大切なリンク", addLink: "リンクを追加", linkUrl: "URL", noLinks: "リンクはまだありません。", open: "開く",
+    tabMap: "地図", mapTitle: "地図", fAll: "すべて", fBooked: "予約済み", fWant: "行きたい", showOnMap: "地図で見る", gmaps: "Googleマップ",
+    finding: (n) => `${n}件の場所を地図で検索中…`, notOnMap: "まだ地図にありません", noPlaces: "地図にはまだ何もありません。下から場所を追加するか、カレンダーの予定に地図の場所を入れてください。",
+    addPlace: "行きたい場所を追加", placeLink: "Googleマップのリンクまたは住所", placeLinkPh: "https://maps.app.goo.gl/… または住所", placeName: "名前（任意）", addPlaceBtn: "地図に追加", adding: "追加中…", gmapsLink: "Googleマップのリンク",
   },
 };
 let LANG = "en";
@@ -105,6 +117,12 @@ const MODES = { transit: "r", walking: "w", driving: "d" };
 const mapEmbed = (m) => m.from
   ? `https://www.google.com/maps?saddr=${encodeURIComponent(m.from)}&daddr=${encodeURIComponent(m.to)}&dirflg=${MODES[m.mode] || "r"}&output=embed`
   : `https://www.google.com/maps?q=${encodeURIComponent(m.to)}&output=embed`;
+// Look up coordinates through the API (see geo in netlify/functions/hub.mjs).
+const geo = async (body) => {
+  const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json", "x-travel-pin": LS.get("th-pin", "") }, body: JSON.stringify({ op: "geo", ...body }) });
+  if (!r.ok) throw new Error("http " + r.status);
+  return r.json();
+};
 const mapLink = (m) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(m.to)}${m.from ? `&origin=${encodeURIComponent(m.from)}` : ""}&travelmode=${m.mode || "transit"}`;
 
 function MapBox({ map }) {
@@ -156,6 +174,7 @@ const I = {
   cal: "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
   bell: "M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2zM10 20a2 2 0 0 0 4 0",
   doc: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
+  map: "M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14",
   plane: "M10.5 21l1.5-1.5V15l6 2.5V15l-6-4V5a1.5 1.5 0 0 0-3 0v6l-6 4v2.5L9 15v4.5L10.5 21z",
 };
 
@@ -210,7 +229,7 @@ export default function TravelHub() {
         const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json", "x-travel-pin": p }, body: JSON.stringify(q[0]) });
         if (r.status === 401) throw Object.assign(new Error("pin"), { pin: true });
         if (!r.ok && r.status !== 400) throw new Error("http " + r.status);
-        q = q.slice(1);
+        q = LS.get("th-queue", []).slice(1); // re-read: edits made during this upload were appended
         LS.set("th-queue", q);
         setPending(q.length);
       }
@@ -222,7 +241,16 @@ export default function TravelHub() {
       for (const c of COLLS) fresh[c] = Array.isArray(data[c]) ? data[c] : [];
       // anything queued meanwhile stays applied on top
       const after = LS.get("th-queue", []).reduce(applyOp, fresh);
-      setHub(after);
+      const seeded = new Set((after.meta.find((m) => m.id === "seeded") || {}).ids || []);
+      const todo = SEED_PLACES.filter((x) => !seeded.has(x.id));
+      if (todo.length) {
+        const ops = todo.filter((x) => !after.places.some((y) => y.id === x.id)).map((item) => ({ op: "put", coll: "places", item }));
+        ops.push({ op: "put", coll: "meta", item: { id: "seeded", ids: [...seeded, ...todo.map((x) => x.id)] } });
+        const q2 = [...LS.get("th-queue", []), ...ops];
+        LS.set("th-queue", q2); setPending(q2.length);
+        again.current = true;
+        setHub(ops.reduce(applyOp, after));
+      } else setHub(after);
       const t = Date.now();
       setLastSync(t); LS.set("th-last", t);
       setStatus("ok");
@@ -309,13 +337,14 @@ export default function TravelHub() {
 
       <main>
         {tab === "calendar" && <CalendarView hub={hub} trip={trip} tzA={tzA} tzB={tzB} put={put} del={del} />}
+        {tab === "map" && <MapView hub={hub} trip={trip} tzA={tzA} put={put} del={del} />}
         {tab === "notices" && <NoticesView hub={hub} trip={trip} put={put} del={del} />}
         {tab === "docs" && <DocsView hub={hub} trip={trip} settings={settings} put={put} del={del} local={local} setLocal={setLocal} />}
         {tab === "trips" && <TripsView trips={trips} trip={trip} setTripId={setTripId} put={put} del={del} settings={settings} pin={pin} savePin={savePin} sync={sync} lastSync={lastSync} pending={pending} lang={lang} setLang={setLang} />}
       </main>
 
       <nav className="tabs">
-        {[["calendar", t("tabCal"), I.cal], ["notices", t("tabNotices"), I.bell], ["docs", t("tabDocs"), I.doc], ["trips", t("tabTrips"), I.plane]].map(([k, label, d]) => (
+        {[["calendar", t("tabCal"), I.cal], ["map", t("tabMap"), I.map], ["notices", t("tabNotices"), I.bell], ["docs", t("tabDocs"), I.doc], ["trips", t("tabTrips"), I.plane]].map(([k, label, d]) => (
           <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); window.scrollTo(0, 0); }} aria-current={tab === k ? "page" : undefined}>
             <Icon d={d} />{label}
             {k === "notices" && urgentCount > 0 && <span className="badge">{urgentCount}</span>}
@@ -470,6 +499,186 @@ function AddEvent({ sel, tzA, tzB, trip, onAdd }) {
       <label>{t("whereNotes")}<input value={f.note} onChange={set("note")} maxLength={300} placeholder={t("whereNotesPh")} /></label>
       <label>{t("mapPlace")}<input value={f.place} onChange={set("place")} maxLength={200} placeholder={t("mapPlacePh")} /></label>
       <button className="primary" type="submit">{t("addToCal")}</button>
+    </form>
+  );
+}
+
+// ---------- map ----------
+// Red pins: calendar items with a map place (booked). Blue pins: places to visit.
+// Pins without coordinates are looked up once online and saved back, so the
+// other phone gets them too. Tiles come from CARTO (OpenStreetMap data), no key.
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let lastGeo = 0; // keep lookups ~1 a second (Nominatim's limit)
+
+function MapView({ hub, trip, tzA, put, del }) {
+  const [filter, setFilter] = useState("all"); // all | booked | want
+  const [scope, setScope] = useState("trip"); // trip | all
+  const [finding, setFinding] = useState(0);
+  const [focus, setFocus] = useState(null);
+  const boxRef = useRef(null);
+  const mapRef = useRef(null); // { L, map, layer, pins }
+  const tried = useRef(new Set());
+  const [mapReady, setMapReady] = useState(false);
+
+  const inScope = (x) => scope === "all" || !trip || !x.trip || x.trip === trip.id;
+  const items = useMemo(() => {
+    const booked = hub.events.filter((e) => e.map?.to && inScope(e)).map((e) => ({
+      key: "e-" + e.id, kind: "booked", name: tx(e, "title"), address: e.map.to, lat: e.map.lat, lng: e.map.lng,
+      when: new Date(e.start), q: e.map.to, dest: e.map.to,
+      save: (g) => put("events", { ...e, map: { ...e.map, lat: g.lat, lng: g.lng } }),
+    })).sort((a, b) => a.when - b.when);
+    const want = hub.places.filter(inScope).map((p) => ({
+      key: "p-" + p.id, id: p.id, kind: "want", name: tx(p, "name") || p.address || t("gmapsLink"), address: p.address, note: tx(p, "note"),
+      lat: p.lat, lng: p.lng, url: p.url, q: [p.name, p.address].filter(Boolean).join(", "), dest: [p.name, p.address].filter(Boolean).join(", ") || (p.lat != null ? `${p.lat},${p.lng}` : ""),
+      save: (g) => put("places", { ...p, lat: g.lat, lng: g.lng, name: p.name || g.name || "", address: p.address || g.address || "" }),
+    })).sort((a, b) => a.name.localeCompare(b.name));
+    return [...booked, ...want];
+    // eslint-disable-next-line
+  }, [hub.events, hub.places, trip?.id, scope, LANG]);
+  const shown = items.filter((x) => filter === "all" || x.kind === filter);
+  const pinned = shown.filter((x) => x.lat != null && x.lng != null);
+
+  // create the map once
+  useEffect(() => {
+    let dead = false;
+    import("leaflet").then(({ default: L }) => {
+      if (dead || !boxRef.current) return;
+      const dark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
+      const map = L.map(boxRef.current, { zoomControl: true, attributionControl: true }).setView([40.72, -73.99], 12);
+      L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? "dark_all" : "rastertiles/voyager"}/{z}/{x}/{y}{r}.png`, {
+        maxZoom: 19, subdomains: "abcd",
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      }).addTo(map);
+      mapRef.current = { L, map, layer: L.layerGroup().addTo(map), pins: {} };
+      setMapReady(true);
+    });
+    return () => { dead = true; if (mapRef.current) { mapRef.current.map.remove(); mapRef.current = null; } };
+  }, []);
+
+  // pins
+  const pinKey = pinned.map((x) => `${x.key}:${x.lat},${x.lng}:${x.name}`).join("|");
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m) return;
+    const { L, map, layer } = m;
+    layer.clearLayers(); m.pins = {};
+    for (const x of pinned) {
+      const icon = L.divIcon({ className: "", html: `<span class="pin ${x.kind}"></span>`, iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -10] });
+      const sub = x.kind === "booked" ? `${dlab(x.when, tzA)}, ${time(x.when, tzA)}` : t("fWant");
+      m.pins[x.key] = L.marker([x.lat, x.lng], { icon, title: x.name }).bindPopup(`<b>${esc(x.name)}</b><br><small>${esc(sub)}</small>${x.address && x.address !== x.name ? `<br><small>${esc(x.address)}</small>` : ""}`).addTo(layer);
+    }
+    if (pinned.length === 1) map.setView([pinned[0].lat, pinned[0].lng], 15);
+    else if (pinned.length > 1) map.fitBounds(L.latLngBounds(pinned.map((x) => [x.lat, x.lng])), { padding: [30, 30], maxZoom: 15 });
+    // eslint-disable-next-line
+  }, [pinKey, mapReady, tzA]);
+
+  useEffect(() => {
+    const m = mapRef.current, x = focus && pinned.find((y) => y.key === focus);
+    if (!m || !x) return;
+    m.map.setView([x.lat, x.lng], Math.max(m.map.getZoom(), 16));
+    m.pins[x.key]?.openPopup();
+    boxRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    // eslint-disable-next-line
+  }, [focus]);
+
+  // look up pins that have no coordinates yet
+  const missing = items.filter((x) => x.lat == null && (x.q || x.url) && !tried.current.has(x.key));
+  const missKey = missing.map((x) => x.key).join("|");
+  useEffect(() => {
+    if (!missing.length || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+    let stop = false;
+    (async () => {
+      setFinding(missing.length);
+      for (const x of missing) {
+        if (stop) break;
+        const wait = lastGeo + 1100 - Date.now();
+        if (wait > 0) await sleep(wait);
+        if (stop) break;
+        tried.current.add(x.key);
+        lastGeo = Date.now();
+        try {
+          const g = await geo(x.q ? { q: x.q } : { url: x.url });
+          if (g && g.lat != null) x.save(g);
+        } catch {}
+        setFinding((n) => Math.max(0, n - 1));
+      }
+    })();
+    return () => { stop = true; setFinding(0); };
+    // eslint-disable-next-line
+  }, [missKey]);
+
+  const count = (k) => items.filter((x) => k === "all" || x.kind === k).length;
+
+  return (
+    <>
+      <h2 className="section-title">{t("mapTitle")}</h2>
+      <div className="btns" style={{ marginTop: 0 }}>
+        {["all", "booked", "want"].map((k) => (
+          <button key={k} className={"small" + (filter === k ? " primary" : "")} onClick={() => setFilter(k)}>
+            {k === "booked" && <span className="pin booked mini" />}{k === "want" && <span className="pin want mini" />}
+            {t(k === "all" ? "fAll" : k === "booked" ? "fBooked" : "fWant")} ({count(k)})
+          </button>
+        ))}
+        {trip && <button className="small" onClick={() => setScope(scope === "trip" ? "all" : "trip")}>{scope === "trip" ? tx(trip, "name") : t("allTrips")} ⇄</button>}
+      </div>
+      <div className="mapview" ref={boxRef} />
+      {finding > 0 && <p className="hint">{t("finding", finding)}</p>}
+
+      <div className="list" style={{ marginTop: 14 }}>
+        {shown.length ? shown.map((x) => (
+          <div key={x.key} className={"card place " + x.kind}>
+            <div className="meta"><span className={"pin mini " + x.kind} />{x.kind === "booked" ? `${t("fBooked")} · ${dlab(x.when, tzA)}, ${time(x.when, tzA)}` : t("fWant")}{x.lat == null ? ` · ${t("notOnMap")}` : ""}</div>
+            <h3 style={{ marginTop: 4 }}>{x.name}</h3>
+            {x.address && x.address !== x.name && <div className="meta">{x.address}</div>}
+            {x.note && <p className="meta">{x.note}</p>}
+            <div className="btns">
+              {x.lat != null && <button className="small" onClick={() => { setFocus(null); setTimeout(() => setFocus(x.key), 0); }}>{t("showOnMap")}</button>}
+              {x.dest && <button className="small primary" onClick={() => openLink(mapLink({ to: x.dest }))}>{t("directions")}</button>}
+              {x.url && <button className="small" onClick={() => openLink(x.url)}>{t("gmaps")}</button>}
+              {x.kind === "want" && <DelButton onDel={() => del("places", x.id)} />}
+            </div>
+          </div>
+        )) : <p className="hint">{t("noPlaces")}</p>}
+      </div>
+
+      <AddPlace trip={trip} put={put} />
+    </>
+  );
+}
+
+function AddPlace({ trip, put }) {
+  const [f, setF] = useState({ where: "", name: "", note: "", scope: "trip" });
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="form boxed" style={{ marginTop: 18 }} onSubmit={async (e) => {
+      e.preventDefault();
+      const where = f.where.trim();
+      if (!where || busy) return;
+      const isUrl = /^https?:\/\//i.test(where);
+      const item = { id: uid(), trip: f.scope === "trip" ? trip?.id || null : null, name: f.name.trim(), note: f.note.trim(), address: isUrl ? "" : where, url: isUrl ? where : "" };
+      setBusy(true);
+      try {
+        const g = await geo(isUrl ? { url: where } : { q: f.name.trim() ? `${f.name.trim()}, ${where}` : where });
+        if (g && !g.error) {
+          if (g.lat != null) { item.lat = g.lat; item.lng = g.lng; }
+          item.name = item.name || g.name || "";
+          item.address = item.address || g.address || "";
+        }
+      } catch {} // offline: saved now, looked up later
+      if (!item.name && !isUrl) { const i = where.indexOf(","); item.name = (i > 0 ? where.slice(0, i) : where).slice(0, 80); }
+      put("places", item);
+      setBusy(false);
+      setF({ ...f, where: "", name: "", note: "" });
+    }}>
+      <strong>{t("addPlace")}</strong>
+      <label>{t("placeLink")}<input value={f.where} onChange={(e) => setF({ ...f, where: e.target.value })} maxLength={300} placeholder={t("placeLinkPh")} /></label>
+      <div className="row">
+        <label>{t("placeName")}<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} /></label>
+        <label>{t("forWhat")}<select value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value })}><option value="trip">{trip ? tx(trip, "name") : t("thisTrip")}</option><option value="all">{t("allTrips")}</option></select></label>
+      </div>
+      <label>{t("notes")}<input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={300} /></label>
+      <button className="primary" type="submit" disabled={busy}>{busy ? t("adding") : t("addPlaceBtn")}</button>
     </form>
   );
 }

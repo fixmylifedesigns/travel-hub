@@ -97,8 +97,8 @@ main { padding: 6px max(4vw, 14px) 24px; max-width: 1240px; margin: 0 auto; }
 .hint { font-size: 13px; color: var(--mute); }
 .banner { background: var(--redsoft); color: var(--red); border-radius: 12px; padding: 10px 14px; margin: 8px 0; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
-.tabs button { border: 0; border-radius: 0; min-height: var(--nav); font-size: 13px; font-weight: 600; color: var(--mute); display: grid; place-items: center; gap: 2px; padding: 6px 0; background: transparent; position: relative; }
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+.tabs button { border: 0; border-radius: 0; min-height: var(--nav); font-size: 12px; font-weight: 600; color: var(--mute); display: grid; place-items: center; gap: 2px; padding: 6px 0; background: transparent; position: relative; }
 .tabs button svg { width: 22px; height: 22px; }
 .tabs button.on { color: var(--red); }
 .badge { position: absolute; top: 6px; left: calc(50% + 6px); background: var(--red); color: #fff; border-radius: 999px; font-size: 11px; padding: 0 6px; line-height: 18px; }
@@ -108,3 +108,10 @@ main { padding: 6px max(4vw, 14px) 24px; max-width: 1240px; margin: 0 auto; }
 @media (prefers-reduced-motion: no-preference) { .board { transition: box-shadow .2s; } .board.flash { box-shadow: 0 0 0 3px var(--red); } }
 .map { display: block; width: 100%; height: 260px; border: 0; border-radius: 12px; margin-top: 10px; background: var(--soft); }
 .linkcard { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+/* map tab */
+.mapview { position: relative; z-index: 0; isolation: isolate; height: min(58vh, 520px); border-radius: 14px; overflow: hidden; margin-top: 12px; background: var(--soft); border: 1px solid var(--line); }
+.pin { display: block; width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45); box-sizing: border-box; }
+.pin.booked { background: var(--red); } .pin.want { background: var(--sky); }
+.pin.mini { display: inline-block; width: 11px; height: 11px; border-width: 2px; margin-right: 6px; vertical-align: -1px; box-shadow: none; }
+.card.place.booked { border-left: 4px solid var(--red); } .card.place.want { border-left: 4px solid var(--sky); }
+.leaflet-container { font: inherit; }

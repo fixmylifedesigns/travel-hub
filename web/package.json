@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@netlify/blobs": "^8.1.0",
+    "leaflet": "^1.9.4",
     "next": "15.1.6",
     "react": "19.0.0",
     "react-dom": "19.0.0"
