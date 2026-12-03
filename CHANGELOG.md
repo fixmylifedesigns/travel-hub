@@ -14,3 +14,4 @@
 - Added Brooklyn Charm (145 Orchard St, New York) as a place to visit.
 - Fix: edits made while a sync was uploading could be dropped from the offline queue.
 - Map tiles switched from CARTO (now needs an API key) to OpenStreetMap, free with no key.
+- Map region filter: New York · Dominican Rep. · Japan, so one region shows at a time.

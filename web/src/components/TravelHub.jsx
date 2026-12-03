@@ -510,10 +510,19 @@ function AddEvent({ sel, tzA, tzB, trip, onAdd }) {
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let lastGeo = 0; // keep lookups ~1 a second (Nominatim's limit)
+// The map shows one region at a time (pins within km of its center, from every trip).
+// Opens on the region of the current trip's calendar time zone.
+const REGIONS = [
+  { id: "nyc", tz: "America/New_York", c: [40.71, -74.0], km: 400, en: "New York", ja: "ニューヨーク" },
+  { id: "dr", tz: "America/Santo_Domingo", c: [18.8, -70.2], km: 400, en: "Dominican Rep.", ja: "ドミニカ共和国" },
+  { id: "jp", tz: "Asia/Tokyo", c: [35.0, 136.5], km: 1500, en: "Japan", ja: "日本" },
+];
+const km = ([a, b], [c, d]) => { const r = Math.PI / 180, x = Math.sin(((c - a) * r) / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(((d - b) * r) / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
 
 function MapView({ hub, trip, tzA, put, del }) {
   const [filter, setFilter] = useState("all"); // all | booked | want
-  const [scope, setScope] = useState("trip"); // trip | all
+  const [region, setRegion] = useState(() => (REGIONS.find((r) => r.tz === tzA) || REGIONS[0]).id);
+  useEffect(() => { const r = REGIONS.find((x) => x.tz === tzA); if (r) setRegion(r.id); }, [tzA]);
   const [finding, setFinding] = useState(0);
   const [focus, setFocus] = useState(null);
   const boxRef = useRef(null);
@@ -521,7 +530,7 @@ function MapView({ hub, trip, tzA, put, del }) {
   const tried = useRef(new Set());
   const [mapReady, setMapReady] = useState(false);
 
-  const inScope = (x) => scope === "all" || !trip || !x.trip || x.trip === trip.id;
+  const inScope = () => true; // every trip; the region decides what shows
   const items = useMemo(() => {
     const booked = hub.events.filter((e) => e.map?.to && inScope(e)).map((e) => ({
       key: "e-" + e.id, kind: "booked", name: tx(e, "title"), address: e.map.to, lat: e.map.lat, lng: e.map.lng,
@@ -535,8 +544,10 @@ function MapView({ hub, trip, tzA, put, del }) {
     })).sort((a, b) => a.name.localeCompare(b.name));
     return [...booked, ...want];
     // eslint-disable-next-line
-  }, [hub.events, hub.places, trip?.id, scope, LANG]);
-  const shown = items.filter((x) => filter === "all" || x.kind === filter);
+  }, [hub.events, hub.places, LANG]);
+  const reg = REGIONS.find((r) => r.id === region) || REGIONS[0];
+  const near = (x) => x.lat == null || km(reg.c, [x.lat, x.lng]) <= reg.km;
+  const shown = items.filter((x) => near(x) && (filter === "all" || x.kind === filter));
   const pinned = shown.filter((x) => x.lat != null && x.lng != null);
 
   // create the map once
@@ -568,10 +579,11 @@ function MapView({ hub, trip, tzA, put, del }) {
       const sub = x.kind === "booked" ? `${dlab(x.when, tzA)}, ${time(x.when, tzA)}` : t("fWant");
       m.pins[x.key] = L.marker([x.lat, x.lng], { icon, title: x.name }).bindPopup(`<b>${esc(x.name)}</b><br><small>${esc(sub)}</small>${x.address && x.address !== x.name ? `<br><small>${esc(x.address)}</small>` : ""}`).addTo(layer);
     }
-    if (pinned.length === 1) map.setView([pinned[0].lat, pinned[0].lng], 15);
-    else if (pinned.length > 1) map.fitBounds(L.latLngBounds(pinned.map((x) => [x.lat, x.lng])), { padding: [30, 30], maxZoom: 15 });
+    if (!pinned.length) map.setView(reg.c, reg.id === "jp" ? 5 : 8);
+    else if (pinned.length === 1) map.setView([pinned[0].lat, pinned[0].lng], 15);
+    else map.fitBounds(L.latLngBounds(pinned.map((x) => [x.lat, x.lng])), { padding: [30, 30], maxZoom: 15 });
     // eslint-disable-next-line
-  }, [pinKey, mapReady, tzA]);
+  }, [pinKey, mapReady, tzA, region]);
 
   useEffect(() => {
     const m = mapRef.current, x = focus && pinned.find((y) => y.key === focus);
@@ -608,7 +620,7 @@ function MapView({ hub, trip, tzA, put, del }) {
     // eslint-disable-next-line
   }, [missKey]);
 
-  const count = (k) => items.filter((x) => k === "all" || x.kind === k).length;
+  const count = (k) => items.filter((x) => near(x) && (k === "all" || x.kind === k)).length;
 
   return (
     <>
@@ -620,7 +632,9 @@ function MapView({ hub, trip, tzA, put, del }) {
             {t(k === "all" ? "fAll" : k === "booked" ? "fBooked" : "fWant")} ({count(k)})
           </button>
         ))}
-        {trip && <button className="small" onClick={() => setScope(scope === "trip" ? "all" : "trip")}>{scope === "trip" ? tx(trip, "name") : t("allTrips")} ⇄</button>}
+      </div>
+      <div className="btns">
+        {REGIONS.map((r) => <button key={r.id} className={"small" + (region === r.id ? " primary" : "")} onClick={() => setRegion(r.id)}>{LANG === "ja" ? r.ja : r.en}</button>)}
       </div>
       <div className="mapview" ref={boxRef} />
       {finding > 0 && <p className="hint">{t("finding", finding)}</p>}
